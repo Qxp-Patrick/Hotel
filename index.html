@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voz Luno - Treino Hotel</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            padding-top: 75px; /* Espaço para o botão fixo do topo */
+            color: #2c3e50;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        /* Topo Fixo com o Botão Inverter */
+        .topo-acoes {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background-color: #ffffff;
+            padding: 12px 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+        }
+        
+        /* Botão Inverter seguindo o padrão 3D escuro do App */
+        .btn-inverter {
+            background: linear-gradient(to bottom, #4a4a4a 0%, #2b2b2b 100%);
+            color: white;
+            border: 1px solid #1a1a1a;
+            padding: 10px 24px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 4px rgba(0,0,0,0.3);
+            text-shadow: 0 -1px 0 rgba(0,0,0,0.4);
+        }
+        .btn-inverter.ativo {
+            background: linear-gradient(to bottom, #2ecc71 0%, #27ae60 100%);
+            border-color: #1e7e43;
+        }
+        
+        /* Estilização dos Cards */
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 16px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+            border-left: 5px solid #4a4a4a;
+        }
+        .frase-guia {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 14px;
+            display: block;
+            line-height: 1.4;
+        }
+        
+        /* Botão de Microfone com estilo 3D do App */
+        .btn-mic {
+            background: linear-gradient(to bottom, #4c4c4c 0%, #2c2c2c 100%);
+            color: white;
+            border: 1px solid #1a1a1a;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: bold;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 3px 5px rgba(0,0,0,0.4);
+            text-shadow: 0 -1px 0 rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+        .btn-mic:active {
+            transform: scale(0.99);
+            background: linear-gradient(to bottom, #222222 0%, #333333 100%);
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.6);
+        }
+        .btn-mic.listening {
+            background: linear-gradient(to bottom, #e74c3c 0%, #c0392b 100%);
+            border-color: #7f8c8d;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+        .revelacao {
+            margin-top: 15px;
+            font-style: italic;
+            color: #555;
+            display: none;
+            border-top: 1px dashed #e0e0e0;
+            padding-top: 12px;
+            font-size: 0.95em;
+        }
+        .feedback {
+            margin-top: 12px;
+            font-family: inherit;
+            font-size: 1.1em;
+            line-height: 1.6;
+        }
+        .correct { color: #27ae60; font-weight: bold; }
+        .incorrect { color: #e67e22; font-weight: bold; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="topo-acoes">
+    <button class="btn-inverter" id="toggle-modo" onclick="alternarModo()">
+        🔄 Modo: Espanhol ➔ Português
+    </button>
+</div>
+
+<div class="container">
+    <div id="lista-frases"></div>
+</div>
+
+<script>
+    // Base de dados estável com as 40 frases essenciais de Hotel
+    const frases = [
+        ["Tengo una reserva a nombre de...", "Tenho uma reserva em nome de..."],
+        ["¿A qué hora es el check-in y el check-out?", "A que horas é o check-in e o check-out?"],
+        ["¿Está incluido el desayuno?", "O café da manhã está incluído?"],
+        ["¿Me puede dar la llave de mi habitación, por favor?", "Pode me dar a chave do meu quarto, por favor?"],
+        ["¿En qué piso está mi habitación?", "Em qual andar fica o meu quarto?"],
+        ["¿Hay ascensor en el hotel?", "Tem elevador no hotel?"],
+        ["¿Cuál es la contraseña del Wi-Fi?", "Qual é a senha do Wi-Fi?"],
+        ["¿A qué hora se sirve el desayuno?", "A que horas é servido o café da manhã?"],
+        ["Quisiera una habitación con vistas al mar.", "Gostaria de um quarto com vista para o mar."],
+        ["¿Tienen servicio de habitaciones?", "Vocês têm serviço de quarto?"],
+        ["¿Dónde puedo aparcar mi coche?", "Onde posso estacionar o meu carro?"],
+        ["Necesito toallas limpias para la habitación.", "Preciso de toalhas limpas para o quarto."],
+        ["El aire acondicionado de mi habitación no funciona.", "O ar-condicionado do meu quarto não funciona."],
+        ["¿Me puede despertar a las siete de la mañana?", "Pode me acordar às sete da manhã?"],
+        ["¿Hay una caja fuerte en la habitación?", "Tem um cofre no quarto?"],
+        ["Quisiera pedir el servicio de limpieza, por favor.", "Gostaria de pedir o serviço de limpeza, por favor."],
+        ["¿Dónde se sirve el desayuno?", "Onde é servido o café da manhã?"],
+        ["¿Aceptan mascotas en el hotel?", "Vocês aceitam animais de estimação no hotel?"],
+        ["¿Me puede llamar a un taxi, por favor?", "Pode me chamar um táxi, por favor?"],
+        ["Quisiera cancelar mi reserva.", "Gostaria de cancelar minha reserva."],
+        ["¿Tienen servicio de lavandería?", "Vocês têm serviço de lavanderia?"],
+        ["No hay agua caliente en la ducha.", "Não tem água quente no chuveiro."],
+        ["¿Puedo dejar mi equipaje aquí después del check-out?", "Posso deixar minha bagagem aqui depois do check-out?"],
+        ["Quisiera hacer el check-out, por favor.", "Gostaria de fazer o check-out, por favor."],
+        ["¿Me puede traer otra almohada?", "Pode me trazer outro travesseiro?"],
+        ["¿A qué hora cierra la piscina?", "A que horas fecha a piscina?"],
+        ["¿Dónde está el gimnasio del hotel?", "Onde fica a academia do hotel?"],
+        ["¿Hay algún restaurante cerca que me recomiende?", "Tem algum restaurante perto que você me recomende?"],
+        ["La tarjeta de la habitación no funciona.", "O cartão do quarto não funciona."],
+        ["Quisiera pagar la cuenta con tarjeta de crédito.", "Gostaria de pagar a conta com cartão de crédito."],
+        ["¿Me da el recibo de la estancia, por favor?", "Pode me dar o recibo da estadia, por favor?"],
+        ["¿Tienen adaptadores para los enchufes?", "Vocês têm adaptadores para as tomadas?"],
+        ["¿A qué distancia está el hotel del centro?", "A que distância o hotel fica do centro?"],
+        ["Quisiera una habitación para no fumadores.", "Gostaria de um quarto para não fumantes."],
+        ["¿Se puede pedir comida a domicilio desde el hotel?", "Pode pedir comida por delivery do hotel?"],
+        ["¿El agua del grifo es potable?", "A água da torneira é potável?"],
+        ["¿Hay secador de pelo en el baño?", "Tem secador de cabelo no banheiro?"],
+        ["Mi habitación es la número trescientos dos.", "Meu quarto é o número 302."],
+        ["¿Tienen servicio de traslado al aeropuerto?", "Vocês têm serviço de traslado para o aeroporto?"],
+        ["Muchas gracias por su hospitalidad.", "Muito obrigado pela sua hospitalidade."]
+    ];
+
+    let modoInvertido = false;
+    const listaContainer = document.getElementById('lista-frases');
+
+    function normalizar(texto) {
+        return texto.toLowerCase()
+            .replace(/[¿?¡!.,]/g, "")
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .trim();
+    }
+
+    function alternarModo() {
+        modoInvertido = !modoInvertido;
+        const btnModo = document.getElementById('toggle-modo');
+        
+        if(modoInvertido) {
+            btnModo.innerText = "🔄 Desafio: Português ➔ Espanhol";
+            btnModo.classList.add('ativo');
+        } else {
+            btnModo.innerText = "🔄 Modo: Espanhol ➔ Português";
+            btnModo.classList.remove('ativo');
+        }
+        renderizarLista();
+    }
+
+    function comparar(original, falado, feedbackId, tradId) {
+        const originalWords = original.split(' ');
+        const faladoWords = normalizar(falado).split(' ');
+        
+        let htmlResultado = "";
+        
+        originalWords.forEach(word => {
+            const wordClean = normalizar(word);
+            if (faladoWords.includes(wordClean)) {
+                htmlResultado += `<span class="correct">${word}</span> `;
+            } else {
+                htmlResultado += `<span class="incorrect">${word}</span> `;
+            }
+        });
+
+        document.getElementById(feedbackId).innerHTML = htmlResultado;
+        document.getElementById(tradId).style.display = 'block';
+    }
+
+    function renderizarLista() {
+        listaContainer.innerHTML = "";
+        frases.forEach((par, index) => {
+            const es = par[0];
+            const pt = par[1];
+            
+            const fraseVisual = modoInvertido ? pt : es;
+            const rotuloRevelacao = modoInvertido ? "Resposta certa em Espanhol:" : "Tradução:";
+            const textoRevelacao = modoInvertido ? es : pt;
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+                <span class="frase-guia">${fraseVisual}</span>
+                <button class="btn-mic" id="btn-${index}" onclick="iniciarGravacao(${index})">
+                    🎤 Traduzir e Falar
+                </button>
+                <div class="feedback" id="feedback-${index}"></div>
+                <div class="revelacao" id="trad-${index}">
+                    <strong>${rotuloRevelacao}</strong> ${textoRevelacao}
+                </div>
+            `;
+            listaContainer.appendChild(card);
+        });
+    }
+
+    function iniciarGravacao(index) {
+        const btn = document.getElementById(`btn-${index}`);
+        const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        
+        recognition.lang = 'es-ES';
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+            btn.classList.add('listening');
+            btn.innerText = 'Ouvindo... Fale agora';
+        };
+
+        recognition.onresult = (event) => {
+            const text = event.results[0][0].transcript;
+            comparar(frases[index][0], text, `feedback-${index}`, `trad-${index}`);
+        };
+
+        recognition.onerror = () => {
+            alert("Não consegui ouvir claramente. Tente novamente!");
+        };
+
+        recognition.onend = () => {
+            btn.classList.remove('listening');
+            btn.innerText = '🎤 Traduzir e Falar';
+        };
+
+        try {
+            recognition.start();
+        } catch (e) {
+            alert("Erro ao acessar o microfone: " + e.message);
+        }
+    }
+
+    renderizarLista();
+</script>
+
+</body>
+</html>
